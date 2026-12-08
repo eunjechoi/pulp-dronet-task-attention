@@ -42,6 +42,7 @@ Paths are relative to the repository root, which plays the role of the project f
 | `code/eval/seed_tests.py` | Welch's t-test, smallest detectable difference, bootstrap interval |
 | `code/eval/analyze_conditions.py` | results per test-condition group |
 | `code/eval/analyze_masks.py` | mask statistics |
+| `code/eval/fig6_mask_seed_corr.py` | correlation of the masks of two seeds on the two images of Fig. 6 of the report |
 | `code/eval/verify_discussion.py` | effective receptive field, saliency of the baselines, mask ablation |
 | `results/diagnostics/bn_diag_taskb2.py` | re-estimation of the BN running statistics of Block 3 (first version of Attention 13×13) |
 | `code/run_*.sh` | training and evaluation runs |
@@ -93,6 +94,7 @@ venv/bin/python code/eval/summarize_seeds.py
 venv/bin/python code/eval/seed_tests.py
 venv/bin/python code/eval/analyze_conditions.py
 venv/bin/python code/eval/analyze_masks.py
+venv/bin/python code/eval/fig6_mask_seed_corr.py
 venv/bin/python code/eval/verify_discussion.py
 ```
 
