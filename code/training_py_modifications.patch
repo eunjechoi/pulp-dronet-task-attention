@@ -1,0 +1,85 @@
+diff --git a/tiny-pulp-dronet-v3/training.py b/tiny-pulp-dronet-v3/training.py
+index e150052..411365a 100644
+--- a/tiny-pulp-dronet-v3/training.py
++++ b/tiny-pulp-dronet-v3/training.py
+@@ -53,6 +53,8 @@ from torchinfo import summary
+ # import PULP-DroNet CNN architecture
+ from model.dronet_v3 import ResBlock, Depthwise_Separable, Inverted_Linear_Bottleneck
+ from model.dronet_v3 import dronet
++sys.path.insert(0, join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'attention'))  # [CEJ-PRJ-AI]
++from model_attention import DronetAttention, DronetAttentionB2, DronetAttentionB2BN  # [CEJ-PRJ-AI] attention variants (project/code/attention)
+ from utility import load_weights_into_network
+ # PULP-dronet dataset
+ from classes import Dataset
+@@ -80,6 +82,7 @@ def create_parser(cfg):
+                         default=cfg.data_path,
+                         metavar='DIRECTORY')
+     parser.add_argument('--data_path_testing',
++                        default=cfg.data_path_testing,  # [CEJ-PRJ-AI] no default before: fell back to the training set
+                         help='Path to the testing dataset',
+                         metavar='DIRECTORY')
+     # Select training mode: classification, regression, or both
+@@ -143,6 +146,14 @@ def create_parser(cfg):
+                         type=str2bool,
+                         help='Resume training from a checkpoint',
+                         metavar='RESUME')
++    parser.add_argument('--seed', default=None, type=int,  # [CEJ-PRJ-AI] random seed (None: not fixed)
++                        help='Random seed for Python, NumPy and PyTorch')
++    parser.add_argument('--attention', default='none', choices=['none', 'se', 'task', 'task_b2', 'task_b2bn'],  # [CEJ-PRJ-AI]
++                        help='Attention on the last feature map: none, se (channel) or task (task-specific spatial)')
++    parser.add_argument('--se_reduction', default=None, type=int,  # [CEJ-PRJ-AI]
++                        help='SE reduction ratio (default: 16 for >= 64 channels, else 4)')
++    parser.add_argument('--mask_mode', default='sigmoid', choices=['sigmoid', 'residual', 'softmax'],  # [CEJ-PRJ-AI]
++                        help='Mask of the task attention: sigmoid (F*m), residual (F*(1+m)) or softmax (normalized)')
+     parser.add_argument('--hard_mining_train',
+                         default=cfg.hard_mining_train,
+                         type=str2bool,
+@@ -248,7 +259,7 @@ def validate(test_set, net, data_loader, tensorboard_writer, logs_dir, df_valid,
+     # append to pandas csv
+     to_append=[epoch,  acc_valid.avg, bce_valid.avg, mse_valid.avg, loss_valid.avg]
+     series = pd.Series(to_append, index = df_valid.columns)
+-    df_valid = df_valid.append(series, ignore_index=True)
++    df_valid = pd.concat([df_valid, series.to_frame().T], ignore_index=True).astype(float)  # [CEJ-PRJ-AI] DataFrame.append removed in pandas 2.0
+     df_valid.to_csv(join(logs_dir, prefix+'.csv'), index=False, float_format="%.4f")
+     # write string log files
+     log_str = dataset_string+' [{0}][{1}/{2}]\t' \
+@@ -272,6 +283,14 @@ def main():
+     parser = create_parser(cfg)
+     args = parser.parse_args()
+ 
++    # [CEJ-PRJ-AI] fix the random seed for repeated runs
++    if args.seed is not None:
++        import random
++        random.seed(args.seed)
++        np.random.seed(args.seed)
++        torch.manual_seed(args.seed)
++        print("Random seed:", args.seed)
++
+     # parse variables
+     save_checkpoints_path = args.checkpoint_path
+     model_name = args.model_name
+@@ -299,6 +318,15 @@ def main():
+         net = dronet(depth_mult=args.depth_mult, block_class=Depthwise_Separable, bypass=args.bypass)
+     elif args.block_type == "IRLB":
+         net = dronet(depth_mult=args.depth_mult, block_class=Inverted_Linear_Bottleneck, bypass=args.bypass)
++    # [CEJ-PRJ-AI] replace the network by its attention variant
++    if args.attention in ('task_b2', 'task_b2bn'):  # [CEJ-PRJ-AI] revised: masks after Block 2, shared Block 3 per task (b2bn: task-specific BN in Block 3)
++        net = (DronetAttentionB2 if args.attention == 'task_b2' else DronetAttentionB2BN)(depth_mult=args.depth_mult, block_class=type(net.Block1), bypass=args.bypass,
++                                mask_mode=args.mask_mode)
++        print('Attention:', args.attention, '| mask mode:', args.mask_mode)
++    elif args.attention != 'none':
++        net = DronetAttention(attention=args.attention, se_reduction=args.se_reduction, depth_mult=args.depth_mult,
++                              block_class=type(net.Block1), bypass=args.bypass, mask_mode=args.mask_mode)
++        print('Attention:', args.attention, '| mask mode:', args.mask_mode)
+ 
+ 
+     if not args.resume_training:
+@@ -442,7 +470,7 @@ def main():
+         # append to pandas csv
+         to_append=[epoch,  acc_train.avg, bce_train.avg, mse_train.avg, loss_train.avg]
+         series = pd.Series(to_append, index = df_train.columns)
+-        df_train = df_train.append(series, ignore_index=True)
++        df_train = pd.concat([df_train, series.to_frame().T], ignore_index=True).astype(float)  # [CEJ-PRJ-AI] DataFrame.append removed in pandas 2.0
+         df_train.to_csv(join(logs_dir, 'train.csv'), index=False, float_format="%.4f")
+ 
+         # write string log files

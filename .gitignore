@@ -1,0 +1,9 @@
+# environment, official code, dataset and outputs are not part of this repository
+venv
+code/pulp-dronet/
+data/
+results/*
+!results/diagnostics/
+final/figure/*.png
+__pycache__/
+*.pth
