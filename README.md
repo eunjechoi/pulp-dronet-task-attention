@@ -98,7 +98,8 @@ venv/bin/python code/eval/verify_discussion.py
 
 `code/run_taskb2_seed0.sh` (first version of Attention 13×13), `results/diagnostics/bn_diag_taskb2.py` and
 `code/run_maskmode_seed0.sh` (residual and softmax masks) reproduce the intermediate experiments of the project.
-One training run of 100 epochs took 1.4 to 1.6 hours on an NVIDIA GeForce RTX 5070.
+One training run of 100 epochs took 64 to 112 minutes on an NVIDIA GeForce RTX 5070 (the seed-0 runs of SE and
+Attention 7×7 ran two at a time, all other runs one at a time).
 
 ## Licenses
 
